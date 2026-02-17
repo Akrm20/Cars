@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>محاسب التأجير الذكي</title>
+    <style>
+        :root {
+            --primary-color: #2c3e50;
+            --accent-color: #3498db;
+            --success-color: #27ae60;
+            --bg-color: #f8f9fa;
+        }
+
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            font-size: 11px; 
+            margin: 0; 
+            background: var(--bg-color); 
+            color: #333;
+        }
+
+        /* الهيدر */
+        header { 
+            background: var(--primary-color); 
+            color: white; 
+            padding: 10px; 
+            text-align: center; 
+            font-weight: bold; 
+            font-size: 13px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+
+        /* حاوية المحتوى */
+        .content { 
+            padding: 10px; 
+            padding-bottom: 70px; /* مسافة للتبويبات بالأسفل */
+        }
+
+        .page { display: none; }
+        .page.active { display: block; }
+
+        /* شريط التبويبات السفلي */
+        .tab-bar { 
+            display: flex; 
+            background: var(--primary-color); 
+            color: white; 
+            position: fixed; 
+            bottom: 0; 
+            width: 100%; 
+            height: 55px; 
+            box-shadow: 0 -2px 5px rgba(0,0,0,0.1);
+        }
+
+        .tab-btn { 
+            flex: 1; 
+            border: none; 
+            background: none; 
+            color: #bdc3c7; 
+            font-size: 10px; 
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.3s;
+        }
+
+        .tab-btn.active { 
+            color: white; 
+            background: #34495e; 
+            border-top: 3px solid var(--accent-color); 
+        }
+
+        /* تنسيقات الجداول والقوائم الصغيرة */
+        .card {
+            background: white;
+            border-radius: 5px;
+            padding: 10px;
+            margin-bottom: 10px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+
+        button {
+            border-radius: 3px;
+            border: none;
+            padding: 5px 10px;
+            cursor: pointer;
+        }
+
+        input, select {
+            border: 1px solid #ddd;
+            padding: 4px;
+            font-size: 11px;
+            border-radius: 3px;
+        }
+
+        /* تنسيق خاص لشجرة الحسابات */
+        #tree-container ul { list-style: none; padding-right: 15px; margin: 5px 0; }
+        #tree-container li { border-right: 1px dashed #ccc; }
+        .tree-item { 
+            display: flex; 
+            justify-content: space-between; 
+            align-items: center; 
+            padding: 4px; 
+            border-bottom: 1px solid #f0f0f0;
+        }
+
+    </style>
+</head>
+<body>
+
+<header>نظام محاسبة تأجير السيارات</header>
+
+<div id="main-content" class="content">
+    
+    <div id="tab1" class="page active">
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 15px;">
+            <div class="card" style="margin-bottom:0; border-right: 4px solid #2ecc71;">
+                <div style="color: #7f8c8d; font-size: 9px;">نقدية الصندوق</div>
+                <div id="dash-cash" style="font-size: 14px; font-weight: bold; color: #2ecc71;">0.00</div>
+            </div>
+            <div class="card" style="margin-bottom:0; border-right: 4px solid #e67e22;">
+                <div style="color: #7f8c8d; font-size: 9px;">إجمالي الإيرادات</div>
+                <div id="dash-revenue" style="font-size: 14px; font-weight: bold; color: #e67e22;">0.00</div>
+            </div>
+            <div class="card" style="margin-bottom:0; border-right: 4px solid #3498db;">
+                <div style="color: #7f8c8d; font-size: 9px;">تأمينات معلقة</div>
+                <div id="dash-deposits" style="font-size: 14px; font-weight: bold; color: #3498db;">0.00</div>
+            </div>
+            <div class="card" style="margin-bottom:0; border-right: 4px solid #e74c3c;">
+                <div style="color: #7f8c8d; font-size: 9px;">الضريبة المستحقة</div>
+                <div id="dash-vat" style="font-size: 14px; font-weight: bold; color: #e74c3c;">0.00</div>
+            </div>
+        </div>
+    
+        <div class="card">
+            <h4 style="margin: 0 0 10px 0; border-bottom: 1px solid #eee; padding-bottom: 5px;">🕒 أحدث القيود اليومية</h4>
+            <div id="latest-journals-container" style="overflow-x: auto;">
+                <p style="text-align:center; color:#999;">لا توجد قيود مسجلة بعد</p>
+            </div>
+        </div>
+    </div>
+    
+
+    <div id="tab2" class="page">
+        <div class="card">
+            <h3>دليل الحسابات (شجرة الـ 6 مستويات)</h3>
+            <div id="tree-container">
+                <p style="text-align:center">جاري تحميل الشجرة...</p>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab3" class="page">
+        <div class="card">
+            <h3 style="margin-top:0">قيد يومي جديد</h3>
+            <div style="display: flex; flex-direction: column; gap: 5px;">
+                <input type="date" id="journal-date">
+                <input type="text" id="journal-desc" placeholder="بيان القيد (مثلاً: فاتورة تأجير...)">
+                
+                <div id="entries-rows" style="margin-top:10px;">
+                    </div>
+                
+                <button onclick="addRow()" style="background:#95a5a6; color:white; margin-top:5px;">+ إضافة سطر</button>
+                <button onclick="saveJournal()" style="background:var(--success-color); color:white; font-weight:bold; padding:8px; margin-top:10px;">ترحيل القيد</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="tab4" class="page">
+        <div class="card">
+            <h3>التقارير المالية</h3>
+            <button onclick="generateTrialBalance()" style="width:100%; margin-bottom:10px; background:var(--accent-color); color:white;">📊 ميزان المراجعة</button>
+            
+            <hr>
+            
+            <h4>🔍 كشف حساب تفصيلي</h4>
+            <select id="statement-acc-select" style="width:100%; margin-bottom:5px;"></select>
+            <button onclick="generateAccountStatement()" style="width:100%; background:#e67e22; color:white;">عرض كشف الحساب</button>
+            
+            <div id="report-result" style="margin-top:15px; overflow-x: auto;"></div>
+        </div>
+    </div>
+    
+
+    <div id="tab5" class="page">
+        <div class="card">
+            <h3>الإعدادات والنظام</h3>
+            <button onclick="resetDatabase()" style="background:#e74c3c; color:white; width:100%;">مسح كافة البيانات (Restart)</button>
+            <p style="color:red; font-size:9px; margin-top:5px;">* تنبيه: مسح البيانات سيقوم بحذف كل القيود والحسابات المضافة.</p>
+        </div>
+                <div class="card">
+            <h3>إدارة البيانات</h3>
+            <button onclick="exportData()" style="background:#27ae60; color:white; width:100%; margin-bottom:5px;">📥 تصدير نسخة احتياطية (JSON)</button>
+            <button onclick="resetDatabase()" style="background:#e74c3c; color:white; width:100%;">⚠️ مسح كافة البيانات</button>
+        </div>
+        
+    </div>
+
+</div>
+
+<nav class="tab-bar">
+    <div class="tab-btn active" onclick="showTab(1)">
+        <span>🏠</span>
+        <span>الرئيسية</span>
+    </div>
+    <div class="tab-btn" onclick="showTab(2)">
+        <span>🌳</span>
+        <span>الشجرة</span>
+    </div>
+    <div class="tab-btn" onclick="showTab(3)">
+        <span>📝</span>
+        <span>القيود</span>
+    </div>
+    <div class="tab-btn" onclick="showTab(4)">
+        <span>📊</span>
+        <span>تقارير</span>
+    </div>
+    <div class="tab-btn" onclick="showTab(5)">
+        <span>⚙️</span>
+        <span>ضبط</span>
+    </div>
+</nav>
+
+<script src="C-db.js"></script>
+<script src="C-tree.js"></script>
+<script src="C-journal.js"></script>
+<script src="C-reports.js"></script>
+<script src="j.js"></script>
+<script src="rep.js"></script>
+<script src="C-inspection.js"></script>
+<script src="C-fleet.js"></script>
+
+
+<script>
+    // وظيفة التنقل بين التبويبات
+    function showTab(n) {
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        
+        document.getElementById('tab' + n).classList.add('active');
+        document.querySelectorAll('.tab-btn')[n-1].classList.add('active');
+
+        // أحداث عند فتح تبويبات معينة
+        if(n === 2) { if(typeof loadTree === 'function') loadTree(); }
+        if(n === 3) { if(typeof initJournal === 'function') initJournal(); }
+    }
+
+    // وظيفة مسح قاعدة البيانات
+    function resetDatabase() {
+        if(confirm("هل أنت متأكد من حذف قاعدة البيانات بالكامل؟")) {
+            indexedDB.deleteDatabase("RentalAccDB");
+            location.reload();
+        }
+    }
+</script>
+
+</body>
+</html>

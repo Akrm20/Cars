@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>نظام التأجير الاحترافي - POS</title>
+    <style>
+        :root { --primary: #3498db; --secondary: #2c3e50; --success: #27ae60; --danger: #e74c3c; }
+        body { font-family: 'Segoe UI', sans-serif; background: #f4f7f6; margin: 0; padding: 0; }
+        
+        /* نظام التبويبات */
+        .tabs-header { display: flex; background: var(--secondary); padding: 10px; position: sticky; top: 0; z-index: 100; }
+        .tab-btn { flex: 1; padding: 12px; border: none; background: none; color: white; cursor: pointer; font-weight: bold; border-radius: 8px; transition: 0.3s; font-size: 13px; }
+        .tab-btn.active { background: var(--primary); }
+        .tab-content { display: none; padding: 20px; max-width: 600px; margin: auto; }
+        .tab-content.active { display: block; }
+
+        .card { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; font-size: 13px; }
+        input, select { width: 100%; padding: 12px; border: 1px solid #ddd; border-radius: 8px; font-size: 14px; background: #fff; }
+        
+        .search-box { margin-bottom: 15px; border: 2px solid var(--primary); }
+
+        .item-row { display: flex; justify-content: space-between; align-items: center; padding: 12px; border-bottom: 1px solid #eee; }
+        .status-badge { padding: 4px 10px; border-radius: 20px; font-size: 11px; color: white; font-weight: bold; }
+        
+        .summary-card { background: var(--secondary); color: white; padding: 15px; border-radius: 10px; margin-top: 15px; }
+        .btn-main { width: 100%; padding: 15px; background: var(--success); color: white; border: none; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 16px; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="tabs-header">
+    <button class="tab-btn active" onclick="openTab(event, 'contract-tab')">📝 عقد جديد</button>
+    <button class="tab-btn" onclick="openTab(event, 'fleet-tab')">🚗 الأسطول</button>
+    <button class="tab-btn" onclick="openTab(event, 'customers-tab')">👥 العملاء</button>
+</div>
+
+<div id="contract-tab" class="tab-content active">
+    <div class="card">
+        <header style="text-align:center; margin-bottom:20px;"><h2>إصدار عقد جديد</h2></header>
+        <div class="form-group">
+            <label>👤 اسم العميل</label>
+            <input type="text" id="cust-name" placeholder="أدخل اسم العميل">
+        </div>
+        <div class="form-group">
+            <label>🚗 اختيار السيارة المتاحة</label>
+            <select id="car-list-pos">
+                <option value="">جاري تحميل السيارات...</option>
+            </select>
+        </div>
+        <div style="display:flex; gap:10px;">
+            <div class="form-group" style="flex:1;">
+                <label>📅 عدد الأيام</label>
+                <input type="number" id="days" value="1" min="1" oninput="calculatePOS()">
+            </div>
+            <div class="form-group" style="flex:1;">
+                <label>💰 السعر اليومي</label>
+                <input type="number" id="price-day" value="150" oninput="calculatePOS()">
+            </div>
+        </div>
+        <div class="summary-card">
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><span>صافي الإيجار:</span> <span id="view-net">0.00</span></div>
+            <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><span>الضريبة (15%):</span> <span id="view-vat">0.00</span></div>
+            <div style="display:flex; justify-content:space-between; border-top:1px solid #555; padding-top:5px; font-weight:bold;">
+                <span>الإجمالي (شامل التأمين 500):</span> <span id="view-total">0.00</span>
+            </div>
+        </div>
+        <button class="btn-main" onclick="processContract()">✅ تنفيذ العقد وترحيل القيد</button>
+    </div>
+</div>
+
+<div id="fleet-tab" class="tab-content">
+    <div class="card">
+        <h3>📦 استعراض الأسطول</h3>
+        <input type="text" id="fleet-search" class="search-box" placeholder="🔍 ابحث برقم اللوحة أو الموديل..." oninput="filterFleet()">
+        <div id="fleet-list-pos"></div>
+    </div>
+</div>
+
+<div id="customers-tab" class="tab-content">
+    <div class="card">
+        <h3>👥 سجل العملاء</h3>
+        <div id="customers-list-pos"></div>
+    </div>
+</div>
+
+<script src="C-db.js"></script>
+<script src="C-inspection.js"></script>
+
+<script>
+    // نظام التبويبات وتحديث البيانات عند الانتقال
+    async function openTab(evt, tabName) {
+        let contents = document.getElementsByClassName("tab-content");
+        for (let i = 0; i < contents.length; i++) contents[i].style.display = "none";
+        
+        let btns = document.getElementsByClassName("tab-btn");
+        for (let i = 0; i < btns.length; i++) btns[i].classList.remove("active");
+        
+        document.getElementById(tabName).style.display = "block";
+        evt.currentTarget.classList.add("active");
+
+        // تحديث البيانات حسب التبويب
+        if (tabName === 'contract-tab') loadAvailableCars();
+        if (tabName === 'fleet-tab') loadFleetPOS();
+        if (tabName === 'customers-tab') loadCustomersPOS();
+    }
+
+    // 1. تحميل السيارات في قائمة العقود (المتاحة فقط)
+    async function loadAvailableCars() {
+        if (typeof getAllCars !== 'function') return;
+        const cars = await getAllCars();
+        const select = document.getElementById('car-list-pos');
+        const available = cars.filter(c => c.status === 'available');
+        
+        if (available.length === 0) {
+            select.innerHTML = '<option value="">❌ لا توجد سيارات متاحة</option>';
+        } else {
+            select.innerHTML = available.map(c => `<option value="${c.id}">${c.model} (${c.id})</option>`).join('');
+        }
+        calculatePOS();
+    }
+
+    // 2. حساب المبالغ
+    function calculatePOS() {
+        const price = parseFloat(document.getElementById('price-day').value) || 0;
+        const days = parseFloat(document.getElementById('days').value) || 0;
+        const net = price * days;
+        const vat = net * 0.15;
+        const total = net + vat + 500; // 500 تأمين ثابت
+
+        document.getElementById('view-net').innerText = net.toFixed(2);
+        document.getElementById('view-vat').innerText = vat.toFixed(2);
+        document.getElementById('view-total').innerText = total.toFixed(2);
+    }
+
+    // 3. عرض الأسطول مع البحث
+    let allCarsCached = [];
+    async function loadFleetPOS() {
+        allCarsCached = await getAllCars();
+        renderFleetList(allCarsCached);
+    }
+
+    function renderFleetList(cars) {
+        const container = document.getElementById('fleet-list-pos');
+        container.innerHTML = cars.map(car => `
+            <div class="item-row">
+                <div>
+                    <strong>${car.model}</strong><br>
+                    <small>اللوحة: ${car.id} | العداد: ${car.lastKM} كم</small>
+                </div>
+                <span class="status-badge" style="background:${getStatusColor(car.status)}">
+                    ${getStatusName(car.status)}
+                </span>
+            </div>
+        `).join('') || "لا توجد نتائج";
+    }
+
+    function filterFleet() {
+        const query = document.getElementById('fleet-search').value.toLowerCase();
+        const filtered = allCarsCached.filter(c => 
+            c.id.toLowerCase().includes(query) || c.model.toLowerCase().includes(query)
+        );
+        renderFleetList(filtered);
+    }
+
+    function getStatusColor(s) { return s==='available'?'#27ae60':s==='rented'?'#3498db':'#e67e22'; }
+    function getStatusName(s) { return s==='available'?'جاهزة':s==='rented'?'مؤجرة':'صيانة'; }
+
+    // 4. تحميل العملاء
+    async function loadCustomersPOS() {
+        const journals = await getAllJournals();
+        const container = document.getElementById('customers-list-pos');
+        const customerSet = new Set();
+        
+        container.innerHTML = journals
+            .filter(j => j.desc.includes("عقد تأجير"))
+            .map(c => {
+                const name = c.desc.split(':')[1]?.split('|')[0].trim() || "عميل";
+                if(customerSet.has(name)) return "";
+                customerSet.add(name);
+                return `<div class="item-row"><strong>${name}</strong><small>${c.date}</small></div>`;
+            }).join('') || "لا يوجد عملاء";
+    }
+
+    // 5. تنفيذ العقد (يربط مع C-db.js)
+    async function processContract() {
+        const custName = document.getElementById('cust-name').value.trim();
+        const carId = document.getElementById('car-list-pos').value;
+        if(!custName || !carId) return alert("أكمل البيانات");
+
+        const net = parseFloat(document.getElementById('view-net').innerText);
+        const vat = parseFloat(document.getElementById('view-vat').innerText);
+        const total = parseFloat(document.getElementById('view-total').innerText);
+
+        try {
+            const cars = await getAllCars();
+            const car = cars.find(c => c.id === carId);
+            car.status = 'rented';
+            await saveCar(car);
+
+            const entry = {
+                date: new Date().toISOString().split('T')[0],
+                desc: `عقد تأجير: ${custName} | سيارة: ${carId}`,
+                total: total,
+                details: [
+                    { accId: "1101", debit: total, credit: 0 },
+                    { accId: "4101", debit: 0, credit: net },
+                    { accId: "2102", debit: 0, credit: vat },
+                    { accId: "2101", debit: 0, credit: 500 }
+                ]
+            };
+            await saveJournalEntry(entry);
+            alert("تم بنجاح!");
+            location.reload();
+        } catch(e) { alert("خطأ!"); }
+    }
+
+    window.onload = loadAvailableCars;
+</script>
+</body>
+</html>
